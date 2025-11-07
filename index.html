@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Game</title>
+    <style>
+        /* Base Styling and Font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fcf4f4; /* Very light pink/cream background */
+            color: #374151;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 16px;
+            /* Soft, warm shadow */
+            box-shadow: 0 10px 30px rgba(248, 113, 113, 0.15); 
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            transition: box-shadow 0.3s;
+        }
+
+        h1 {
+            color: #f87171; /* Coral Red heading */
+            margin-bottom: 15px;
+            font-size: 2.2rem;
+        }
+
+        /* Status and Scoreboard */
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 10px 0;
+            border-bottom: 2px solid #fecaca; /* Light Coral line */
+            font-weight: 700;
+        }
+        .stat-item {
+            font-size: 1rem;
+            color: #4b5563;
+        }
+        .stat-value {
+            font-size: 1.5rem;
+            color: #1f2937;
+            display: block;
+        }
+
+        /* Game Board Grid */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+            perspective: 1000px; /* For 3D flip effect */
+        }
+
+        /* Card Container Styling */
+        .card {
+            background-color: transparent;
+            width: 100%;
+            aspect-ratio: 1 / 1; /* Keep cards perfectly square */
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        /* Flipped Card State */
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .card.match {
+            cursor: default;
+            opacity: 0.5; /* Fade matched cards slightly */
+        }
+        .card.disabled {
+            pointer-events: none; /* Disable interaction when checking match */
+        }
+        
+        /* Card Front and Back */
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden; /* Hide the back when flipped */
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(1.5rem, 6vw, 2.5rem); /* Responsive emoji size */
+            font-weight: 700;
+            user-select: none;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-back {
+            background-color: #fb923c; /* Warm Orange/Peach */
+            color: #ffffff; 
+            border: 3px solid #f97316; /* Darker orange border */
+        }
+
+        .card-front {
+            background-color: #ffffff; 
+            color: #1f2937;
+            transform: rotateY(180deg);
+        }
+
+        /* Control Button */
+        #restart-button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: 700;
+            background-color: #f87171; /* Coral Red Button */
+            color: #ffffff; 
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(248, 113, 113, 0.4);
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+        }
+
+        #restart-button:hover {
+            background-color: #ef4444; /* Darker Coral */
+            transform: translateY(-2px);
+        }
+        #restart-button:active {
+            transform: translateY(0);
+        }
+
+        /* Modal/Message Box Styling (for Win/Loss) */
+        #message-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none; /* Hidden by default */
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 90%;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+            animation: fadeIn 0.3s ease-out;
+        }
+        .modal-content h2 {
+            color: #f87171; /* Coral Red */
+            font-size: 2rem;
+            margin-bottom: 15px;
+        }
+        .modal-content p {
+            font-size: 1.1rem;
+            color: #374151;
+            margin-bottom: 20px;
+        }
+        .modal-content button {
+            background-color: #fb923c; /* Warm Orange button */
+            color: white;
+            padding: 10px 20px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .modal-content button:hover {
+            background-color: #f97316;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>Memory Game</h1>
+
+        <div class="dashboard">
+            <div class="stat-item">
+                Time (s): <span id="time-value" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+                Moves: <span id="moves-value" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+                Matches: <span id="matches-value" class="stat-value">0 / 8</span>
+            </div>
+        </div>
+
+        <!-- Game Board -->
+        <div id="game-board">
+            <!-- Cards generated by JS -->
+        </div>
+        
+        <button id="restart-button">Start New Game</button>
+    </div>
+
+    <!-- Message Modal for Game End -->
+    <div id="message-modal">
+        <div class="modal-content">
+            <h2 id="modal-title"></h2>
+            <p id="modal-message"></p>
+            <button id="modal-restart-button">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Configuration ---
+        // New set of food and item emojis
+        const EMOJI_PAIRS = [
+            '🍔', '🍕', '🍩', '🔑', 
+            '📚', '🎧', '💡', '💰'
+        ];
+        const TOTAL_PAIRS = EMOJI_PAIRS.length;
+        const ALL_CARDS = [...EMOJI_PAIRS, ...EMOJI_PAIRS]; // 16 cards
+
+        // --- Game State Variables ---
+        let cards = [];
+        let hasFlippedCard = false;
+        let lockBoard = false;
+        let firstCard, secondCard;
+        let moves = 0;
+        let matches = 0;
+        let timerInterval;
+        let timeElapsed = 0;
+
+        // --- DOM Elements ---
+        const gameBoard = document.getElementById('game-board');
+        const movesValue = document.getElementById('moves-value');
+        const matchesValue = document.getElementById('matches-value');
+        const timeValue = document.getElementById('time-value');
+        const restartButton = document.getElementById('restart-button');
+        const messageModal = document.getElementById('message-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalRestartButton = document.getElementById('modal-restart-button');
+
+        // --- Utility Functions ---
+
+        /**
+         * Shuffles an array using the Fisher-Yates (Knuth) algorithm.
+         * @param {Array<string>} array - The array to shuffle.
+         * @returns {Array<string>} The shuffled array.
+         */
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [
+                    array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        // --- Timer Functions ---
+
+        /**
+         * Starts or resets the game timer.
+         */
+        function startGameTimer() {
+            clearInterval(timerInterval);
+            timeElapsed = 0;
+            timeValue.textContent = timeElapsed;
+
+            timerInterval = setInterval(() => {
+                timeElapsed++;
+                timeValue.textContent = timeElapsed;
+            }, 1000);
+        }
+
+        /**
+         * Stops the game timer.
+         */
+        function stopGameTimer() {
+            clearInterval(timerInterval);
+        }
+
+        // --- Game Logic ---
+
+        /**
+         * Creates the HTML structure for a single card.
+         * @param {string} emoji - The emoji content for the card face.
+         * @param {number} index - The unique index for the card (used for keying).
+         * @returns {string} The HTML string for the card.
+         */
+        function createCardHTML(emoji, index) {
+            return `
+                <div class="card" data-emoji="${emoji}" data-index="${index}">
+                    <div class="card-face card-front">${emoji}</div>
+                    <div class="card-face card-back">?</div>
+                </div>
+            `;
+        }
+
+        /**
+         * Resets the necessary state variables for the start of a round.
+         */
+        function resetBoard() {
+            [hasFlippedCard, lockBoard] = [false, false];
+            [firstCard, secondCard] = [null, null];
+            // Re-enable all cards that might have been temporarily disabled
+            cards.forEach(card => card.classList.remove('disabled'));
+        }
+
+        /**
+         * Checks if the two flipped cards match.
+         */
+        function checkForMatch() {
+            const isMatch = firstCard.dataset.emoji === secondCard.dataset.emoji;
+
+            // Update move count
+            moves++;
+            movesValue.textContent = moves;
+
+            if (isMatch) {
+                disableCards();
+                matches++;
+                matchesValue.textContent = `${matches} / ${TOTAL_PAIRS}`;
+                if (matches === TOTAL_PAIRS) {
+                    endGame();
+                }
+            } else {
+                unflipCards();
+            }
+        }
+
+        /**
+         * Disables two matched cards permanently.
+         */
+        function disableCards() {
+            firstCard.removeEventListener('click', handleCardClick);
+            secondCard.removeEventListener('click', handleCardClick);
+            
+            // Add 'match' class for visual styling (fading)
+            firstCard.classList.add('match');
+            secondCard.classList.add('match');
+            
+            resetBoard();
+        }
+
+        /**
+         * Flips two unmatched cards back after a short delay.
+         */
+        function unflipCards() {
+            lockBoard = true; // Lock the board during the flip back
+            setTimeout(() => {
+                firstCard.classList.remove('is-flipped');
+                secondCard.classList.remove('is-flipped');
+                resetBoard(); // Unlock and reset pointers
+            }, 1000); // 1 second delay
+        }
+
+        /**
+         * Handles the click event for a card.
+         * @param {Event} e - The click event.
+         */
+        function handleCardClick(e) {
+            const clickedCard = e.currentTarget;
+
+            // Ignore clicks if board is locked, card is already flipped, or it's the same card twice
+            if (lockBoard || clickedCard.classList.contains('is-flipped')) {
+                return;
+            }
+
+            clickedCard.classList.add('is-flipped');
+
+            if (!hasFlippedCard) {
+                // First card flipped
+                hasFlippedCard = true;
+                firstCard = clickedCard;
+            } else {
+                // Second card flipped
+                secondCard = clickedCard;
+                checkForMatch();
+            }
+        }
+
+        /**
+         * Renders the game board and attaches listeners.
+         */
+        function renderBoard() {
+            const shuffledCards = shuffle(ALL_CARDS);
+            gameBoard.innerHTML = ''; // Clear previous board
+            
+            shuffledCards.forEach((emoji, index) => {
+                const cardHtml = createCardHTML(emoji, index);
+                gameBoard.insertAdjacentHTML('beforeend', cardHtml);
+            });
+            
+            // Collect new card elements and attach listeners
+            cards = Array.from(document.querySelectorAll('.card'));
+            cards.forEach(card => card.addEventListener('click', handleCardClick));
+        }
+
+        /**
+         * Initializes or restarts the entire game state.
+         */
+        function initGame() {
+            moves = 0;
+            matches = 0;
+            movesValue.textContent = moves;
+            matchesValue.textContent = `${matches} / ${TOTAL_PAIRS}`;
+            
+            messageModal.style.display = 'none'; // Hide modal
+            
+            renderBoard();
+            resetBoard(); // Reset internal flip state
+            startGameTimer();
+        }
+
+        /**
+         * Ends the game and displays the results modal.
+         */
+        function endGame() {
+            stopGameTimer();
+            
+            modalTitle.textContent = "Great Job! You Matched Them All!";
+            modalMessage.innerHTML = `
+                You cleared the board in:
+                <br>
+                <strong>${moves} moves</strong> and 
+                <strong style="color: #f87171;">${timeElapsed} seconds</strong>.
+            `;
+            messageModal.style.display = 'flex';
+        }
+
+        // --- Event Listeners and Initial Run ---
+        
+        restartButton.addEventListener('click', initGame);
+        modalRestartButton.addEventListener('click', initGame);
+
+        // Start the game when the page loads
+        document.addEventListener('DOMContentLoaded', initGame);
+
+    </script>
+</body>
+</html>
